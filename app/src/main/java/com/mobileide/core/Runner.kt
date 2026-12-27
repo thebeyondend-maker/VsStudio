@@ -16,7 +16,7 @@ import java.util.concurrent.TimeoutException
 /** Local language runtimes. Nothing leaves the phone. */
 object Runner {
     val consoleTypes = setOf("py", "lua", "c", "cpp")
-    val browserTypes = setOf("html", "htm", "js", "mjs")
+    val browserTypes = setOf("html", "htm", "js", "mjs", "css")
     val types = consoleTypes + browserTypes
 
     fun run(context: Context, file: File, stdin: String, breakpoints: String): String =

@@ -62,7 +62,16 @@ object Toolchain {
 
     private fun cachedProgram(context: Context, file: File): File {
         val digest = MessageDigest.getInstance("SHA-256")
+        digest.update(file.extension.lowercase().encodeToByteArray())
+        digest.update(flags(context).encodeToByteArray())
+        File(usr(context), ".ready").takeIf { it.exists() }?.let { digest.update(it.readBytes()) }
         digest.update(file.readBytes())
+        file.parentFile?.listFiles()?.filter { candidate ->
+            candidate.isFile && candidate.extension.lowercase() in setOf("h", "hh", "hpp", "hxx", "c", "cc", "cpp", "cxx")
+        }?.sortedBy { it.path }?.forEach { candidate ->
+            digest.update(candidate.path.encodeToByteArray())
+            digest.update(candidate.readBytes())
+        }
         val hash = digest.digest().joinToString("") { "%02x".format(it) }.take(20)
         return File(context.cacheDir, "program-$hash")
     }
@@ -86,8 +95,17 @@ object Toolchain {
         if (!isTermuxInstalled(context)) return false
         val extension = file.extension.lowercase()
         val terminalCommand = when (extension) {
-            "kt", "kts" -> "kotlinc ${shellQuote(file.path)} -include-runtime -d /tmp/mobileide.jar && java -jar /tmp/mobileide.jar"
-            "java" -> "javac ${shellQuote(file.path)} && cd ${shellQuote(file.parent)} && java ${shellQuote(file.nameWithoutExtension)}"
+            "kt" -> "kotlinc ${shellQuote(file.path)} -include-runtime -d /tmp/mobileide.jar && java -jar /tmp/mobileide.jar"
+            "kts" -> "kotlinc -script ${shellQuote(file.path)}"
+            "java" -> {
+                val source = file.readText()
+                val packageName = Regex("""(?m)^\s*package\s+([A-Za-z_][\w.]*)\s*;""")
+                    .find(source)?.groupValues?.get(1)
+                val className = Regex("""(?m)\b(?:public\s+)?class\s+([A-Za-z_][\w]*)""")
+                    .find(source)?.groupValues?.get(1) ?: file.nameWithoutExtension
+                val qualifiedName = if (packageName.isNullOrBlank()) className else "$packageName.$className"
+                "javac ${shellQuote(file.path)} && cd ${shellQuote(file.parent)} && java ${shellQuote(qualifiedName)}"
+            }
             "rs" -> "rustc ${shellQuote(file.path)} -o /tmp/mobileide-rust && /tmp/mobileide-rust"
             "go" -> "go run ${shellQuote(file.path)}"
             "ts", "tsx" -> "npx ts-node ${shellQuote(file.path)}"
