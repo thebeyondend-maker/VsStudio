@@ -1,4 +1,5 @@
 #include <jni.h>
+#include "check.h"
 #include "engine.hpp"
 
 // Міст Kotlin <-> C++. Рядки йдуть байтами UTF-8, щоб не псувались емодзі.
@@ -50,4 +51,28 @@ API(jbyteArray, read)(JNIEnv* env, jobject, jbyteArray file) {
 }
 API(void, write)(JNIEnv* env, jobject, jbyteArray file, jbyteArray data) {
     guard(env, [&] { engine::write(str(env, file), str(env, data)); });
+}
+
+API(void, remove)(JNIEnv* env, jobject, jbyteArray base, jbyteArray rel) {
+    guard(env, [&] { engine::remove(str(env, base), str(env, rel)); });
+}
+API(jbyteArray, search)(JNIEnv* env, jobject, jbyteArray dir, jbyteArray query) {
+    return guard(env, [&] { return bytes(env, engine::search(str(env, dir), str(env, query))); });
+}
+API(jbyteArray, check)(JNIEnv* env, jobject, jbyteArray code, jboolean hash) {
+    const auto s = str(env, code);
+    char msg[64] = "";
+    check_brackets(s.data(), s.size(), hash, msg, sizeof msg);
+    return bytes(env, msg);
+}
+API(jintArray, highlight)(JNIEnv* env, jobject, jstring code, jboolean hash) {
+    return guard(env, [&] {
+        const jchar* p = env->GetStringChars(code, nullptr);
+        const std::u16string s(reinterpret_cast<const char16_t*>(p), env->GetStringLength(code));
+        env->ReleaseStringChars(code, p);
+        const auto v = engine::highlight(s, hash);
+        jintArray a = env->NewIntArray(static_cast<jsize>(v.size()));
+        if (a) env->SetIntArrayRegion(a, 0, static_cast<jsize>(v.size()), v.data());
+        return a;
+    });
 }
