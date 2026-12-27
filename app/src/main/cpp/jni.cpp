@@ -1,0 +1,53 @@
+#include <jni.h>
+#include "engine.hpp"
+
+// Міст Kotlin <-> C++. Рядки йдуть байтами UTF-8, щоб не псувались емодзі.
+namespace {
+std::string str(JNIEnv* env, jbyteArray a) {
+    std::string s(env->GetArrayLength(a), '\0');
+    env->GetByteArrayRegion(a, 0, static_cast<jsize>(s.size()), reinterpret_cast<jbyte*>(&s[0]));
+    return s;
+}
+
+jbyteArray bytes(JNIEnv* env, const std::string& s) {
+    const auto n = static_cast<jsize>(s.size());
+    jbyteArray a = env->NewByteArray(n);
+    if (a) env->SetByteArrayRegion(a, 0, n, reinterpret_cast<const jbyte*>(s.data()));
+    return a;
+}
+
+void raise(JNIEnv* env, const std::string& message) {
+    env->ThrowNew(env->FindClass("java/lang/RuntimeException"), message.c_str());
+}
+
+// C++ виняток -> Java виняток
+template <class F>
+auto guard(JNIEnv* env, F f) -> decltype(f()) {
+    try {
+        return f();
+    } catch (const engine::fs::filesystem_error& e) {
+        raise(env, e.code().message());
+    } catch (const std::exception& e) {
+        raise(env, e.what());
+    }
+    return decltype(f())();
+}
+}  // namespace
+
+#define API(type, name) extern "C" JNIEXPORT type JNICALL Java_com_mobileide_core_Native_##name
+
+API(void, createProject)(JNIEnv* env, jobject, jbyteArray root, jbyteArray name, jint templ) {
+    guard(env, [&] { engine::createProject(str(env, root), str(env, name), templ); });
+}
+API(void, createFile)(JNIEnv* env, jobject, jbyteArray project, jbyteArray rel) {
+    guard(env, [&] { engine::createFile(str(env, project), str(env, rel)); });
+}
+API(jbyteArray, tree)(JNIEnv* env, jobject, jbyteArray dir, jboolean recursive) {
+    return guard(env, [&] { return bytes(env, engine::tree(str(env, dir), recursive)); });
+}
+API(jbyteArray, read)(JNIEnv* env, jobject, jbyteArray file) {
+    return guard(env, [&] { return bytes(env, engine::read(str(env, file))); });
+}
+API(void, write)(JNIEnv* env, jobject, jbyteArray file, jbyteArray data) {
+    guard(env, [&] { engine::write(str(env, file), str(env, data)); });
+}
