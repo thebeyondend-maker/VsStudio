@@ -55,6 +55,5 @@ chaquopy {
 val toolchain by tasks.registering(Exec::class) {
     workingDir = rootDir
     commandLine("python3", "toolchain.py")
-    isIgnoreExitValue = true
 }
 tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(toolchain) }
