@@ -2,7 +2,17 @@ package com.mobileide.core
 
 import java.io.File
 
-enum class Template(val title: String) { EMPTY("Empty"), WEB("Web"), KOTLIN("Kotlin"), PYTHON("Python"), C("C"), CPP("C++") }
+enum class Template(val title: String) {
+    EMPTY("Empty"),
+    WEB("Web"),
+    LUA("Lua"),
+    PYTHON("Python"),
+    C("C"),
+    CPP("C++"),
+    KOTLIN("Kotlin"),
+    JAVA("Java"),
+    JAVASCRIPT("JavaScript"),
+}
 
 data class Node(val file: File, val depth: Int)
 

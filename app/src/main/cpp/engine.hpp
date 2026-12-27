@@ -3,13 +3,13 @@
 #include <string>
 #include <vector>
 
-// Двигун IDE. Чистий C++17, без Android і JNI.
+// IDE engine. Pure C++17, independent from Android and JNI.
 namespace engine {
 namespace fs = std::filesystem;
 
 void createProject(const fs::path& root, const std::string& name, int templ);
 void createFile(const fs::path& project, const std::string& rel);
-// Записи "глибина\tвідносний/шлях\0"
+// Entries use "depth\trelative/path\0".
 std::string tree(const fs::path& dir, bool recursive);
 void remove(const fs::path& base, const std::string& rel);
 void rename(const fs::path& base, const std::string& rel, const std::string& name);

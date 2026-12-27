@@ -35,24 +35,31 @@ object Toolchain {
 
     fun run(context: Context, file: File, stdin: String): String {
         val usr = install(context)
-        val compiler = if (file.extension.lowercase() == "c") "clang" else "clang++"
+        val extension = file.extension.lowercase()
+        val compiler = if (extension == "c") "clang" else "clang++"
+        val language = if (extension == "c") "-std=c17" else "-std=c++17"
         val program = File(context.cacheDir, "program")
         program.delete()
         val command = listOf("$usr/bin/$compiler") + flags(context).split(" ") +
-            listOf("-Wall", file.path, "-o", program.path)
+            listOf("-Wall", "-Wextra", language, file.path, "-o", program.path)
         val (built, messages) = exec(context, file.parentFile!!, "", 90, *command.toTypedArray())
         if (built != 0) return "$messages\n[compile error]"
         val (code, output) = exec(context, file.parentFile!!, stdin, 10, program.path)
         return "$messages$output\n[exit $code]"
     }
 
-    /** Terminal commands "clang" and "cxx", once unpacked. */
+    /** Terminal compiler commands, once unpacked. */
     fun shellSetup(context: Context): String {
         val usr = usr(context)
         if (!File(usr, ".ready").exists()) return ""
         fun command(name: String, bin: String) =
             "$name() { LD_LIBRARY_PATH=$usr/lib TMPDIR=${context.cacheDir} $usr/bin/$bin ${flags(context)} \"\$@\"; }; "
-        return command("clang", "clang") + command("cxx", "clang++")
+        return command("clang", "clang") +
+            command("cc", "clang") +
+            command("cxx", "clang++") +
+            command("c++", "clang++") +
+            command("g++", "clang++") +
+            command("gcc", "clang")
     }
 
     private fun exec(context: Context, folder: File, input: String, seconds: Long, vararg command: String): Pair<Int, String> {

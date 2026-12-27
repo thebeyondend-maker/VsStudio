@@ -186,10 +186,11 @@ private fun EditorScreen(vm: IdeViewModel) {
                     actions = {
                         var running by remember { mutableStateOf<java.io.File?>(null) }
                         running?.let {
-                            if (it.extension.lowercase() in Runner.types) ConsoleDialog(it) { running = null }
+                            val extension = it.extension.lowercase()
+                            if (extension in Runner.consoleTypes) ConsoleDialog(it) { running = null }
                             else RunDialog(it) { running = null }
                         }
-                        val page = vm.file?.takeIf { it.extension.lowercase() in Runner.types + "html" + "js" }
+                        val page = vm.file?.takeIf { it.extension.lowercase() in Runner.types }
                             ?: vm.project?.resolve("index.html")?.takeIf { it.exists() }
                         TextButton(onClick = { vm.save(); running = page }, enabled = page != null) { Text("▶") }
                         TextButton(onClick = { vm.save() }, enabled = vm.dirty) { Text("Save") }
@@ -355,7 +356,7 @@ private fun ConfirmDelete(vm: IdeViewModel, target: java.io.File, done: () -> Un
     )
 }
 
-private val codeTypes = setOf("c", "h", "cpp", "hpp", "kt", "java", "js", "json", "css", "py", "lua")
+private val codeTypes = setOf("c", "h", "cpp", "hpp", "kt", "kts", "java", "js", "mjs", "json", "css", "html", "htm", "py", "lua", "sh")
 
 @Composable
 private fun ReferencePane(vm: IdeViewModel, file: java.io.File, modifier: Modifier) {

@@ -11,21 +11,25 @@ namespace {
 constexpr std::uintmax_t kMaxSize = 1'000'000;
 using Files = std::vector<std::pair<const char*, const char*>>;
 
-// Порядок як в enum Template (Kotlin)
+// Keep this order in sync with the Kotlin Template enum.
 const std::vector<Files> kTemplates = {
     {},
     {{"index.html", "<!doctype html>\n<meta charset=\"utf-8\">\n<link rel=\"stylesheet\" href=\"style.css\">\n<h1>Hello!</h1>\n<script src=\"app.js\"></script>\n"},
      {"style.css", "body { font: 16px system-ui; margin: 2rem; background: #111827; color: #e5e7eb; }\nh1 { color: #60a5fa; }\n"},
      {"app.js", "console.log('Started');\n"}},
-    {{"src/Main.kt", "fun main() {\n    println(\"Hello!\")\n}\n"}},
+    {{"main.lua", "print(\"Hello!\")\n"}},
     {{"main.py", "print('Hello!')\n"}},
     {{"main.c", "#include <stdio.h>\n\nint main(void) {\n    puts(\"Hello!\");\n    return 0;\n}\n"},
      {"Makefile", "main: main.c\n\tcc -Wall -o main main.c\n"}},
     {{"src/main.cpp", "#include <iostream>\n\nint main() {\n    std::cout << \"Hello!\\n\";\n}\n"},
      {"CMakeLists.txt", "cmake_minimum_required(VERSION 3.20)\nproject(app CXX)\nset(CMAKE_CXX_STANDARD 17)\nadd_executable(app src/main.cpp)\n"}},
+    {{"src/Main.kt", "fun main() {\n    println(\"Hello!\")\n}\n"}},
+    {{"src/Main.java", "public class Main {\n    public static void main(String[] args) {\n        System.out.println(\"Hello!\");\n    }\n}\n"}},
+    {{"index.html", "<!doctype html>\n<meta charset=\"utf-8\">\n<h1>Hello!</h1>\n<script src=\"app.js\"></script>\n"},
+     {"app.js", "console.log('Started');\n"}},
 };
 
-// Не дає вийти за межі теки
+// Prevent paths from escaping the project directory.
 fs::path inside(const fs::path& root, const std::string& rel) {
     const auto base = fs::weakly_canonical(root);
     auto path = fs::weakly_canonical(base / rel);
@@ -99,7 +103,7 @@ std::string read(const fs::path& file) {
     return data;
 }
 
-// Через тимчасовий файл: збій не зіпсує оригінал
+// Write through a temporary file so a failure cannot corrupt the original.
 void write(const fs::path& file, const std::string& data) {
     auto tmp = file;
     tmp += ".mide-tmp";

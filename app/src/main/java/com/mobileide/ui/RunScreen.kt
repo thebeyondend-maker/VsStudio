@@ -4,6 +4,7 @@ import android.net.Uri
 import android.webkit.ConsoleMessage
 import android.webkit.WebChromeClient
 import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -35,11 +36,23 @@ fun RunDialog(page: File, done: () -> Unit) {
                         WebView(context).apply {
                             settings.javaScriptEnabled = true
                             settings.allowFileAccess = true
+                            settings.allowFileAccessFromFileURLs = true
+                            settings.allowUniversalAccessFromFileURLs = true
+                            settings.domStorageEnabled = true
                             webChromeClient = object : WebChromeClient() {
                                 override fun onConsoleMessage(m: ConsoleMessage): Boolean {
                                     val failed = m.messageLevel() == ConsoleMessage.MessageLevel.ERROR
                                     logs.add(failed to "${m.sourceId().substringAfterLast('/')}:${m.lineNumber()}  ${m.message()}")
                                     return true
+                                }
+                            }
+                            webViewClient = object : WebViewClient() {
+                                override fun onReceivedError(
+                                    view: WebView,
+                                    request: android.webkit.WebResourceRequest,
+                                    error: android.webkit.WebResourceError,
+                                ) {
+                                    logs.add(true to "${error.description} (${error.errorCode})")
                                 }
                             }
                             val url = Uri.fromFile(page).toString()

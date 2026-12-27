@@ -2,7 +2,7 @@
 #include "check.h"
 #include "engine.hpp"
 
-// Міст Kotlin <-> C++. Рядки йдуть байтами UTF-8, щоб не псувались емодзі.
+// Kotlin/C++ bridge. Strings are UTF-8 so emoji remain intact.
 namespace {
 std::string str(JNIEnv* env, jbyteArray a) {
     std::string s(env->GetArrayLength(a), '\0');
@@ -28,7 +28,7 @@ void raise(JNIEnv* env, const std::string& message) {
     env->ThrowNew(env->FindClass("java/lang/RuntimeException"), message.c_str());
 }
 
-// C++ виняток -> Java виняток
+// Convert C++ exceptions to Java exceptions.
 template <class F>
 auto guard(JNIEnv* env, F f) -> decltype(f()) {
     try {
