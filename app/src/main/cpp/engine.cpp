@@ -75,6 +75,15 @@ void remove(const fs::path& base, const std::string& rel) {
     fs::remove_all(inside(base, rel));
 }
 
+void rename(const fs::path& base, const std::string& rel, const std::string& name) {
+    if (name.find('/') != std::string::npos) throw std::runtime_error("Name cannot contain /");
+    const auto from = inside(base, rel);
+    const auto parent = from.parent_path().lexically_relative(fs::weakly_canonical(base));
+    const auto to = inside(base, (parent / name).string());
+    if (fs::exists(to)) throw std::runtime_error("Name already exists");
+    fs::rename(from, to);
+}
+
 std::string tree(const fs::path& dir, bool recursive) {
     std::string out;
     walk(dir, dir, 0, recursive, out);

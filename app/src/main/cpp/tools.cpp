@@ -40,8 +40,9 @@ std::string search(const fs::path& dir, const std::string& query) {
     return out;
 }
 
-// Triples [start, end, kind]: 0 keyword, 1 string, 2 comment, 3 number
-std::vector<int> highlight(const std::u16string& s, bool hash) {
+// Triples [start, end, kind]: 0 keyword, 1 string, 2 comment, 3 number,
+// 4..6 bracket by depth, 7 block around the cursor
+std::vector<int> highlight(const std::u16string& s, bool hash, int cursor) {
     static const std::set<std::u16string> keywords = [] {
         std::istringstream in(
             "auto bool break case catch char class const constexpr continue def default delete do double elif else "
@@ -57,6 +58,8 @@ std::vector<int> highlight(const std::u16string& s, bool hash) {
 
     std::vector<int> out;
     const size_t n = s.size();
+    std::vector<size_t> stack;
+    bool found = false;
     auto add = [&](size_t a, size_t b, int kind) { out.insert(out.end(), {int(a), int(b), kind}); };
     for (size_t i = 0; i < n;) {
         const char16_t c = s[i], d = i + 1 < n ? s[i + 1] : 0;
@@ -77,6 +80,17 @@ std::vector<int> highlight(const std::u16string& s, bool hash) {
             while (j < n && word(s[j])) ++j;
             if (digit(c)) add(i, j, 3);
             else if (keywords.count(s.substr(i, j - i))) add(i, j, 0);
+        } else if (c == u'(' || c == u'[' || c == u'{') {
+            stack.push_back(i);
+            add(i, j, 4 + int((stack.size() - 1) % 3));
+        } else if ((c == u')' || c == u']' || c == u'}') && !stack.empty()) {
+            const int open = int(stack.back());
+            add(i, j, 4 + int((stack.size() - 1) % 3));
+            stack.pop_back();
+            if (!found && cursor > open && cursor <= int(i)) {
+                add(open, j, 7);
+                found = true;
+            }
         }
         i = j;
     }

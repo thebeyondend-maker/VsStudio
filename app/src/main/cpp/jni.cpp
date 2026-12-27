@@ -17,6 +17,13 @@ jbyteArray bytes(JNIEnv* env, const std::string& s) {
     return a;
 }
 
+std::u16string u16(JNIEnv* env, jstring s) {
+    const jchar* p = env->GetStringChars(s, nullptr);
+    std::u16string out(reinterpret_cast<const char16_t*>(p), env->GetStringLength(s));
+    env->ReleaseStringChars(s, p);
+    return out;
+}
+
 void raise(JNIEnv* env, const std::string& message) {
     env->ThrowNew(env->FindClass("java/lang/RuntimeException"), message.c_str());
 }
@@ -65,14 +72,20 @@ API(jbyteArray, check)(JNIEnv* env, jobject, jbyteArray code, jboolean hash) {
     check_brackets(s.data(), s.size(), hash, msg, sizeof msg);
     return bytes(env, msg);
 }
-API(jintArray, highlight)(JNIEnv* env, jobject, jstring code, jboolean hash) {
+API(jintArray, highlight)(JNIEnv* env, jobject, jstring code, jboolean hash, jint cursor) {
     return guard(env, [&] {
-        const jchar* p = env->GetStringChars(code, nullptr);
-        const std::u16string s(reinterpret_cast<const char16_t*>(p), env->GetStringLength(code));
-        env->ReleaseStringChars(code, p);
-        const auto v = engine::highlight(s, hash);
+        const auto v = engine::highlight(u16(env, code), hash, cursor);
         jintArray a = env->NewIntArray(static_cast<jsize>(v.size()));
         if (a) env->SetIntArrayRegion(a, 0, static_cast<jsize>(v.size()), v.data());
         return a;
     });
+}
+API(jstring, smartEdit)(JNIEnv* env, jobject, jstring code, jint cursor, jboolean py) {
+    return guard(env, [&] {
+        const auto r = engine::smartEdit(u16(env, code), cursor, py);
+        return env->NewString(reinterpret_cast<const jchar*>(r.data()), static_cast<jsize>(r.size()));
+    });
+}
+API(void, rename)(JNIEnv* env, jobject, jbyteArray base, jbyteArray rel, jbyteArray name) {
+    guard(env, [&] { engine::rename(str(env, base), str(env, rel), str(env, name)); });
 }

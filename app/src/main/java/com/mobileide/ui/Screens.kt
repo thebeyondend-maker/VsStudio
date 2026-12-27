@@ -3,6 +3,12 @@
 package com.mobileide.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -56,7 +62,13 @@ private fun ProjectsScreen(vm: IdeViewModel) {
     doomed?.let { ConfirmDelete(vm, it) { doomed = null } }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Projects") }, actions = { ThemeMenu(vm) }) },
+        topBar = { TopAppBar(title = { Text("Projects") }, actions = {
+            val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+                uri?.let(vm::importFolder)
+            }
+            TextButton(onClick = { picker.launch(null) }) { Text("Open folder") }
+            ThemeMenu(vm)
+        }) },
         floatingActionButton = {
             ExtendedFloatingActionButton(onClick = { creating = true }) { Text("+ New project") }
         },
@@ -102,6 +114,10 @@ private fun EditorScreen(vm: IdeViewModel) {
         if (opened) scope.launch { drawer.close() }
     }
 
+    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        uri?.let(vm::exportProject)
+    }
+
     BackHandler { if (drawer.isOpen) scope.launch { drawer.close() } else vm.close() }
 
     ModalNavigationDrawer(
@@ -113,6 +129,7 @@ private fun EditorScreen(vm: IdeViewModel) {
                 Row {
                     TextButton(onClick = { creating = true }) { Text("+ New file") }
                     TextButton(onClick = { searching = true }) { Text("Search") }
+                    TextButton(onClick = { exporter.launch(null) }) { Text("Export") }
                 }
                 Text("EXPLORER · " + vm.project?.name.orEmpty(), Modifier.padding(16.dp), style = MaterialTheme.typography.labelMedium)
                 val visible = vm.tree.filter { n -> collapsed.none { n.file.path.startsWith("$it/") } }
@@ -151,6 +168,11 @@ private fun EditorScreen(vm: IdeViewModel) {
                     title = { Text((vm.file?.name ?: vm.project?.name.orEmpty()) + if (vm.dirty) " •" else "") },
                     navigationIcon = { TextButton(onClick = { scope.launch { drawer.open() } }) { Text("☰") } },
                     actions = {
+                        var running by remember { mutableStateOf<java.io.File?>(null) }
+                        running?.let { RunDialog(it) { running = null } }
+                        val page = vm.file?.takeIf { it.extension == "html" }
+                            ?: vm.project?.resolve("index.html")?.takeIf { it.exists() }
+                        TextButton(onClick = { vm.save(); running = page }, enabled = page != null) { Text("▶") }
                         TextButton(onClick = { vm.save() }, enabled = vm.dirty) { Text("Save") }
                         ThemeMenu(vm)
                         TextButton(onClick = { vm.close() }) { Text("✕") }
@@ -163,7 +185,13 @@ private fun EditorScreen(vm: IdeViewModel) {
             if (file == null) {
                 Box(modifier, Alignment.Center) { Text("Open a file from ☰") }
             } else {
-                key(file.path) { CodeEditor(vm, file.extension.lowercase(), modifier) }
+                Column(modifier) {
+                    vm.pinned?.let {
+                        ReferencePane(vm, it, Modifier.weight(1f))
+                        HorizontalDivider(thickness = 2.dp)
+                    }
+                    key(file.path) { CodeEditor(vm, file.extension.lowercase(), Modifier.weight(1f).fillMaxWidth()) }
+                }
             }
         }
     }
@@ -184,18 +212,23 @@ private fun CodeEditor(vm: IdeViewModel, ext: String, modifier: Modifier) {
     val value = vm.value
     val text = value.text
     val hash = ext == "py"
-    val code = ext in setOf("c", "h", "cpp", "hpp", "kt", "java", "js", "json", "css", "py")
-    val style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp, lineHeight = 20.sp,
-        color = MaterialTheme.colorScheme.onSurface)
+    val code = ext in codeTypes
+    val style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = vm.fontSize.sp, lineHeight = (vm.fontSize + 6).sp,
+        color = MaterialTheme.colorScheme.onSurface,
+        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None))
+    val lineHeight = with(LocalDensity.current) { kotlin.math.ceil((vm.fontSize + 6).sp.toPx()) }
+    val divider = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
     val lines = remember(text) { text.count { it == '\n' } + 1 }
     val numbers = remember(lines) { (1..lines).joinToString("\n") }
     val problem = remember(text) { if (code) Native.check(text.encodeToByteArray(), hash).decodeToString() else "" }
-    val colors = remember(code, hash) { highlighter(code, hash) }
+    val colors = remember(code, hash, value.selection.start) { highlighter(code, hash, value.selection.start) }
     val cursor = value.selection.start
     val before = text.take(cursor)
 
     Column(modifier) {
-        Row(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+        Row(Modifier.weight(1f).verticalScroll(rememberScrollState()).drawBehind {
+            if (vm.dividers) for (i in 1..lines) drawLine(divider, Offset(0f, i * lineHeight), Offset(size.width, i * lineHeight))
+        }) {
             Text(numbers, style = style.copy(color = MaterialTheme.colorScheme.outline, textAlign = TextAlign.End),
                 modifier = Modifier.padding(horizontal = 8.dp))
             Box(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
@@ -217,25 +250,32 @@ private fun CodeEditor(vm: IdeViewModel, ext: String, modifier: Modifier) {
             style = MaterialTheme.typography.labelMedium,
             modifier = Modifier.padding(horizontal = 8.dp),
         )
-        Row(Modifier.horizontalScroll(rememberScrollState())) {
-            listOf("Tab", "{", "}", "(", ")", "[", "]", ";", "\"", "'", "=", "<", ">", "/", "#", ":").forEach { key ->
+        listOf("Tab", "{", "}", "(", ")", "[", "]", ";", "\"", "'", "=", "<", ">", "/", "#", ":", "+", "-", "*", "&", "|", "!", "_", "\\").chunked(12).forEach { keys ->
+          Row(Modifier.horizontalScroll(rememberScrollState())) {
+            keys.forEach { key ->
                 TextButton(onClick = {
                     val insert = if (key == "Tab") "    " else key
                     val s = value.selection
                     vm.edit(TextFieldValue(text.replaceRange(s.min, s.max, insert), TextRange(s.min + insert.length)))
                 }) { Text(key, fontFamily = FontFamily.Monospace) }
             }
+          }
         }
     }
 }
 
-private val syntax = listOf(Color(0xFF3B82D6), Color(0xFFC0704A), Color(0xFF5F9148), Color(0xFF8A9E5C))
+private val syntax = listOf(Color(0xFF3B82D6), Color(0xFFC0704A), Color(0xFF5F9148), Color(0xFF8A9E5C),
+    Color(0xFFD4A017), Color(0xFFC060C0), Color(0xFF179FFF))
 
-private fun highlighter(code: Boolean, hash: Boolean) = VisualTransformation { source ->
+private fun highlighter(code: Boolean, hash: Boolean, cursor: Int) = VisualTransformation { source ->
     val out = AnnotatedString.Builder(source)
     if (code && source.length < 100_000) {
-        val spans = Native.highlight(source.text, hash)
-        for (i in spans.indices step 3) out.addStyle(SpanStyle(color = syntax[spans[i + 2]]), spans[i], spans[i + 1])
+        val spans = Native.highlight(source.text, hash, cursor)
+        for (i in spans.indices step 3) {
+            val kind = spans[i + 2]
+            val look = if (kind == 7) SpanStyle(background = Color(0x333B82D6)) else SpanStyle(color = syntax[kind])
+            out.addStyle(look, spans[i], spans[i + 1])
+        }
     }
     TransformedText(out.toAnnotatedString(), OffsetMapping.Identity)
 }
@@ -244,23 +284,64 @@ private fun highlighter(code: Boolean, hash: Boolean) = VisualTransformation { s
 private fun ThemeMenu(vm: IdeViewModel) {
     var open by remember { mutableStateOf(false) }
     Box {
-        TextButton(onClick = { open = true }) { Text("Theme") }
+        TextButton(onClick = { open = true }) { Text("⚙") }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             AppTheme.entries.forEach {
                 DropdownMenuItem(text = { Text(it.title) }, onClick = { vm.pickTheme(it); open = false })
             }
+            HorizontalDivider()
+            DropdownMenuItem(text = { Text("Font bigger") }, onClick = { vm.changeFont(1) })
+            DropdownMenuItem(text = { Text("Font smaller") }, onClick = { vm.changeFont(-1) })
+            DropdownMenuItem(text = { Text(if (vm.dividers) "✓ Line dividers" else "Line dividers") }, onClick = { vm.toggleDividers() })
+            if (vm.file != null) DropdownMenuItem(text = { Text("Pin to split view") }, onClick = { vm.pin(vm.file); open = false })
         }
     }
 }
 
 @Composable
 private fun ConfirmDelete(vm: IdeViewModel, target: java.io.File, done: () -> Unit) {
+    var name by remember { mutableStateOf(target.name) }
     AlertDialog(
         onDismissRequest = done,
-        text = { Text("Delete ${target.name}? This cannot be undone.") },
-        confirmButton = { TextButton(onClick = { vm.delete(target); done() }) { Text("Delete") } },
-        dismissButton = { TextButton(onClick = done) { Text("Cancel") } },
+        title = { Text(target.name) },
+        text = {
+            Column {
+                OutlinedTextField(name, { name = it }, singleLine = true)
+                Text("Delete cannot be undone.")
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { vm.rename(target, name); done() }, enabled = name.isNotBlank() && name != target.name) { Text("Rename") }
+        },
+        dismissButton = {
+            Row {
+                TextButton(onClick = { vm.delete(target); done() }) { Text("Delete") }
+                TextButton(onClick = done) { Text("Cancel") }
+            }
+        },
     )
+}
+
+private val codeTypes = setOf("c", "h", "cpp", "hpp", "kt", "java", "js", "json", "css", "py")
+
+@Composable
+private fun ReferencePane(vm: IdeViewModel, file: java.io.File, modifier: Modifier) {
+    val ext = file.extension.lowercase()
+    val shown = if (file == vm.file) vm.value.text else vm.pinnedText
+    val colored = remember(shown, ext) { highlighter(ext in codeTypes, ext == "py", -1).filter(AnnotatedString(shown)).text }
+    Column(modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(file.name + " (read-only)", Modifier.weight(1f).padding(horizontal = 8.dp))
+            TextButton(onClick = { vm.pin(null) }) { Text("✕") }
+        }
+        Text(
+            colored,
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).horizontalScroll(rememberScrollState())
+                .padding(horizontal = 8.dp),
+            fontFamily = FontFamily.Monospace,
+            fontSize = vm.fontSize.sp,
+        )
+    }
 }
 
 @Composable

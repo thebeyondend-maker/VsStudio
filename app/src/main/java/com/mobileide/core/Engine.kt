@@ -12,9 +12,11 @@ internal object Native {
     external fun createFile(project: ByteArray, path: ByteArray)
     external fun tree(dir: ByteArray, recursive: Boolean): ByteArray
     external fun remove(base: ByteArray, path: ByteArray)
+    external fun rename(base: ByteArray, path: ByteArray, name: ByteArray)
     external fun search(dir: ByteArray, query: ByteArray): ByteArray
     external fun check(code: ByteArray, hashComments: Boolean): ByteArray
-    external fun highlight(code: String, hashComments: Boolean): IntArray
+    external fun highlight(code: String, hashComments: Boolean, cursor: Int): IntArray
+    external fun smartEdit(code: String, cursor: Int, python: Boolean): String
     external fun read(file: ByteArray): ByteArray
     external fun write(file: ByteArray, data: ByteArray)
 }
@@ -37,6 +39,9 @@ class Engine(private val root: File) {
 
     fun remove(base: File, target: File) =
         Native.remove(base.utf8, target.relativeTo(base).path.encodeToByteArray())
+
+    fun rename(base: File, target: File, name: String) =
+        Native.rename(base.utf8, target.relativeTo(base).path.encodeToByteArray(), name.encodeToByteArray())
 
     fun search(dir: File, query: String): List<String> =
         Native.search(dir.utf8, query.encodeToByteArray()).decodeToString().lines().filter { it.isNotEmpty() }

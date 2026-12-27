@@ -1,0 +1,57 @@
+package com.mobileide.ui
+
+import android.net.Uri
+import android.webkit.ConsoleMessage
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import java.io.File
+
+/** Runs an HTML/JS page and shows its console and errors. */
+@Composable
+fun RunDialog(page: File, done: () -> Unit) {
+    val logs = remember { mutableStateListOf<Pair<Boolean, String>>() }
+    Dialog(onDismissRequest = done, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize()) {
+            Column(Modifier.systemBarsPadding()) {
+                TextButton(onClick = done) { Text("✕ Stop") }
+                AndroidView(
+                    factory = { context ->
+                        WebView(context).apply {
+                            settings.javaScriptEnabled = true
+                            settings.allowFileAccess = true
+                            webChromeClient = object : WebChromeClient() {
+                                override fun onConsoleMessage(m: ConsoleMessage): Boolean {
+                                    val failed = m.messageLevel() == ConsoleMessage.MessageLevel.ERROR
+                                    logs.add(failed to "${m.sourceId().substringAfterLast('/')}:${m.lineNumber()}  ${m.message()}")
+                                    return true
+                                }
+                            }
+                            loadUrl(Uri.fromFile(page).toString())
+                        }
+                    },
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    onRelease = { it.destroy() },
+                )
+                Text("CONSOLE", Modifier.padding(8.dp), style = MaterialTheme.typography.labelMedium)
+                LazyColumn(Modifier.height(180.dp).fillMaxWidth().padding(horizontal = 8.dp)) {
+                    items(logs) { (failed, line) ->
+                        Text(line, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
+                            color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+            }
+        }
+    }
+}
