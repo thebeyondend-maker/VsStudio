@@ -37,3 +37,12 @@ VsStudio/
 ├── settings.gradle.kts
 └── gradle.properties
 ```
+
+## Language support
+
+The editor provides syntax highlighting and project templates for Web, Python, Lua, C,
+C++, Kotlin, Java, JavaScript, TypeScript, Rust, Go, Shell, Ruby, PHP, Swift, R and C#.
+
+C and C++ use a cached local Clang toolchain: it is downloaded and unpacked once, then
+reused for every build. Java/Kotlin and other external runtimes can be launched through
+Termux when the Termux app and `RUN_COMMAND` integration are installed.

@@ -22,6 +22,7 @@ import androidx.compose.ui.text.*
 import androidx.compose.ui.text.input.*
 import com.mobileide.core.Native
 import com.mobileide.core.Runner
+import com.mobileide.core.Toolchain
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -187,10 +188,12 @@ private fun EditorScreen(vm: IdeViewModel) {
                         var running by remember { mutableStateOf<java.io.File?>(null) }
                         running?.let {
                             val extension = it.extension.lowercase()
-                            if (extension in Runner.consoleTypes) ConsoleDialog(it) { running = null }
+                            if (extension in Runner.consoleTypes || extension in Toolchain.externalTypes) ConsoleDialog(it) { running = null }
                             else RunDialog(it) { running = null }
                         }
-                        val page = vm.file?.takeIf { it.extension.lowercase() in Runner.types }
+                        val page = vm.file?.takeIf {
+                            it.extension.lowercase() in Runner.types || it.extension.lowercase() in Toolchain.externalTypes
+                        }
                             ?: vm.project?.resolve("index.html")?.takeIf { it.exists() }
                         TextButton(onClick = { vm.save(); running = page }, enabled = page != null) { Text("▶") }
                         TextButton(onClick = { vm.save() }, enabled = vm.dirty) { Text("Save") }
@@ -356,7 +359,14 @@ private fun ConfirmDelete(vm: IdeViewModel, target: java.io.File, done: () -> Un
     )
 }
 
-private val codeTypes = setOf("c", "h", "cpp", "hpp", "kt", "kts", "java", "js", "mjs", "json", "css", "html", "htm", "py", "lua", "sh")
+private val codeTypes = setOf(
+    "c", "h", "cpp", "hpp", "cc", "cxx",
+    "kt", "kts", "java",
+    "js", "mjs", "ts", "tsx", "json",
+    "css", "html", "htm",
+    "py", "lua",
+    "rs", "go", "sh", "bash", "rb", "php", "swift", "r", "cs",
+)
 
 @Composable
 private fun ReferencePane(vm: IdeViewModel, file: java.io.File, modifier: Modifier) {

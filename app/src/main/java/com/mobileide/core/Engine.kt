@@ -12,6 +12,15 @@ enum class Template(val title: String) {
     KOTLIN("Kotlin"),
     JAVA("Java"),
     JAVASCRIPT("JavaScript"),
+    TYPESCRIPT("TypeScript"),
+    RUST("Rust"),
+    GO("Go"),
+    SHELL("Shell"),
+    RUBY("Ruby"),
+    PHP("PHP"),
+    SWIFT("Swift"),
+    R("R"),
+    CSHARP("C#"),
 }
 
 data class Node(val file: File, val depth: Int)

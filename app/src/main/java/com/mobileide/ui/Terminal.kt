@@ -30,7 +30,7 @@ import java.io.File
 fun TerminalDialog(start: File, done: () -> Unit) {
     var folder by remember { mutableStateOf(start.path) }
     var command by remember { mutableStateOf("") }
-    var log by remember { mutableStateOf("Try: ls, cat, grep, mkdir, cp, mv") }
+    var log by remember { mutableStateOf("Try: ls, cat, grep, mkdir, cp, mv, clang, c++") }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current.applicationContext

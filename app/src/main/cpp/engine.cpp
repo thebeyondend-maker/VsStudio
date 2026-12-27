@@ -27,6 +27,15 @@ const std::vector<Files> kTemplates = {
     {{"src/Main.java", "public class Main {\n    public static void main(String[] args) {\n        System.out.println(\"Hello!\");\n    }\n}\n"}},
     {{"index.html", "<!doctype html>\n<meta charset=\"utf-8\">\n<h1>Hello!</h1>\n<script src=\"app.js\"></script>\n"},
      {"app.js", "console.log('Started');\n"}},
+    {{"main.ts", "const message: string = \"Hello!\";\nconsole.log(message);\n"}},
+    {{"main.rs", "fn main() {\n    println!(\"Hello!\");\n}\n"}},
+    {{"main.go", "package main\n\nimport \"fmt\"\n\nfunc main() {\n    fmt.Println(\"Hello!\")\n}\n"}},
+    {{"main.sh", "#!/bin/bash\n\necho \"Hello!\"\n"}},
+    {{"main.rb", "puts \"Hello!\"\n"}},
+    {{"main.php", "<?php\n\necho \"Hello!\\n\";\n"}},
+    {{"main.swift", "print(\"Hello!\")\n"}},
+    {{"main.r", "print(\"Hello!\")\n"}},
+    {{"Program.cs", "using System;\n\nclass Program\n{\n    static void Main()\n    {\n        Console.WriteLine(\"Hello!\");\n    }\n}\n"}},
 };
 
 // Prevent paths from escaping the project directory.

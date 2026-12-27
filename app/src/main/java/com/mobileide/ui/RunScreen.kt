@@ -37,7 +37,6 @@ fun RunDialog(page: File, done: () -> Unit) {
                             settings.javaScriptEnabled = true
                             settings.allowFileAccess = true
                             settings.allowFileAccessFromFileURLs = true
-                            settings.allowUniversalAccessFromFileURLs = true
                             settings.domStorageEnabled = true
                             webChromeClient = object : WebChromeClient() {
                                 override fun onConsoleMessage(m: ConsoleMessage): Boolean {
@@ -56,8 +55,12 @@ fun RunDialog(page: File, done: () -> Unit) {
                                 }
                             }
                             val url = Uri.fromFile(page).toString()
-                            if (page.extension.lowercase() == "js") {
-                                loadDataWithBaseURL(url, "<script src=\"$url\"></script>", "text/html", "utf-8", null)
+                            val extension = page.extension.lowercase()
+                            if (extension == "js" || extension == "mjs") {
+                                val type = if (extension == "mjs") "module" else "text/javascript"
+                                loadDataWithBaseURL(url, "<script type=\"$type\" src=\"$url\"></script>", "text/html", "utf-8", null)
+                            } else if (extension == "css") {
+                                loadDataWithBaseURL(url, "<style>@import url('$url');</style>", "text/html", "utf-8", null)
                             } else loadUrl(url)
                         }
                     },

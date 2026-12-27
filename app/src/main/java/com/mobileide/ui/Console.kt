@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.mobileide.core.Runner
+import com.mobileide.core.Toolchain
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -35,16 +36,27 @@ fun ConsoleDialog(file: File, done: () -> Unit) {
             Column(Modifier.systemBarsPadding().imePadding().padding(8.dp)) {
                 Row {
                     TextButton(onClick = done) { Text("✕ Close") }
-                    Button(enabled = !busy, onClick = {
-                        busy = true
-                        output = "Running… (the first C/C++ run unpacks Clang, please wait)"
-                        scope.launch {
-                            output = withContext(Dispatchers.IO) {
-                                runCatching { Runner.run(context, file, input, stops) }.getOrElse { "Error: ${it.message}" }
+                    val external = file.extension.lowercase() in Toolchain.externalTypes
+                    if (external && Toolchain.isTermuxInstalled(context)) {
+                        TextButton(onClick = {
+                            val launched = Toolchain.runInTermux(context, file, input)
+                            output = if (launched) "Launched in Termux. Keep the project open and synchronize changes before running." else "Cannot launch Termux."
+                        }) { Text("Termux") }
+                    } else if (external) {
+                        TextButton(onClick = { Toolchain.openTermuxStore(context) }) { Text("Get Termux") }
+                    }
+                    if (!external) {
+                        Button(enabled = !busy, onClick = {
+                            busy = true
+                            output = "Running… (the first C/C++ run unpacks Clang, please wait)"
+                            scope.launch {
+                                output = withContext(Dispatchers.IO) {
+                                    runCatching { Runner.run(context, file, input, stops) }.getOrElse { "Error: ${it.message}" }
+                                }
+                                busy = false
                             }
-                            busy = false
-                        }
-                    }) { Text("▶ Run " + file.name) }
+                        }) { Text("▶ Run " + file.name) }
+                    }
                 }
                 if (file.extension.lowercase() == "py") OutlinedTextField(stops, { stops = it }, Modifier.fillMaxWidth(),
                     label = { Text("Breakpoints (lines), e.g. 3, 7") }, singleLine = true)
