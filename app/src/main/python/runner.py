@@ -2,10 +2,25 @@ import contextlib, io, os, runpy, sys, time, traceback
 
 LIMIT = 10  # seconds, stops endless loops
 
-def run(path, stdin):
+def check(code):
+    """Syntax check while typing."""
+    try:
+        compile(code, "file", "exec")
+        return ""
+    except (SyntaxError, ValueError) as e:
+        return f"Line {getattr(e, 'lineno', 0)}: {getattr(e, 'msg', e)}"
+
+def run(path, stdin, breakpoints=""):
+    stops = {int(n) for n in breakpoints.replace(",", " ").split() if n.isdigit()}
+    hits = 0
     out, folder = io.StringIO(), os.path.dirname(path)
     end = time.monotonic() + LIMIT
     def watch(frame, event, arg):
+        nonlocal hits
+        if event == "line" and frame.f_lineno in stops and frame.f_code.co_filename == path and hits < 200:
+            hits += 1
+            values = {k: v for k, v in frame.f_locals.items() if not k.startswith("__")}
+            print(f"● line {frame.f_lineno}: {str(values)[:500]}")
         if time.monotonic() > end:
             raise TimeoutError(f"Stopped after {LIMIT} s")
         return watch

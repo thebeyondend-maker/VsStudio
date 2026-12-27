@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** Runs Python, C or C++ and shows output and errors. */
+/** Runs Python, Lua, C or C++ and shows output and errors. */
 @Composable
 fun ConsoleDialog(file: File, done: () -> Unit) {
     val context = LocalContext.current.applicationContext
@@ -28,6 +28,7 @@ fun ConsoleDialog(file: File, done: () -> Unit) {
     var input by rememberSaveable { mutableStateOf("") }
     var output by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var stops by rememberSaveable { mutableStateOf("") }
 
     Dialog(onDismissRequest = done, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
@@ -36,16 +37,17 @@ fun ConsoleDialog(file: File, done: () -> Unit) {
                     TextButton(onClick = done) { Text("✕ Close") }
                     Button(enabled = !busy, onClick = {
                         busy = true
-                        output = "Running…"
+                        output = "Running… (the first C/C++ run unpacks Clang, please wait)"
                         scope.launch {
                             output = withContext(Dispatchers.IO) {
-                                runCatching { Runner.run(context, file, input) }.getOrElse { "Error: ${it.message}" }
+                                runCatching { Runner.run(context, file, input, stops) }.getOrElse { "Error: ${it.message}" }
                             }
                             busy = false
                         }
                     }) { Text("▶ Run " + file.name) }
                 }
-                if (file.extension.lowercase() != "py") Text("This file is sent to wandbox.org to compile.", fontSize = 12.sp)
+                if (file.extension.lowercase() == "py") OutlinedTextField(stops, { stops = it }, Modifier.fillMaxWidth(),
+                    label = { Text("Breakpoints (lines), e.g. 3, 7") }, singleLine = true)
                 OutlinedTextField(input, { input = it }, Modifier.fillMaxWidth(), label = { Text("Input (stdin)") }, maxLines = 3)
                 SelectionContainer(Modifier.weight(1f)) {
                     Text(output, Modifier.fillMaxSize().verticalScroll(rememberScrollState()),

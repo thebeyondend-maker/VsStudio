@@ -18,6 +18,8 @@ import com.mobileide.core.Node
 import com.mobileide.core.Template
 import com.mobileide.ui.AppTheme
 import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 class IdeViewModel(app: Application) : AndroidViewModel(app) {
     private val root = File(app.filesDir, "projects").apply { mkdirs() }
@@ -127,6 +129,32 @@ class IdeViewModel(app: Application) : AndroidViewModel(app) {
             dirty = false
         }
         if (pinned?.toPath()?.startsWith(target.toPath()) == true) pinned = null
+    }
+
+    // Pick up changes made in the terminal
+    fun reload() = safe {
+        refresh()
+        file?.let { if (it.exists()) load(it) else file = null }
+    }
+
+    fun exportZip(uri: Uri) {
+        val dir = project ?: return
+        safe { write() }
+        if (dirty) return
+        viewModelScope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val out = getApplication<Application>().contentResolver.openOutputStream(uri, "wt")
+                        ?: error("Cannot write file")
+                    ZipOutputStream(out).use { zip ->
+                        dir.walk().filter { it.isFile }.forEach { f ->
+                            zip.putNextEntry(ZipEntry(dir.name + "/" + f.relativeTo(dir).path))
+                            f.inputStream().use { it.copyTo(zip) }
+                        }
+                    }
+                }
+            }.onSuccess { error = "Exported" }.onFailure { error = it.message }
+        }
     }
 
     private fun refresh() {

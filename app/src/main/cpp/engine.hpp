@@ -13,6 +13,7 @@ void createFile(const fs::path& project, const std::string& rel);
 std::string tree(const fs::path& dir, bool recursive);
 void remove(const fs::path& base, const std::string& rel);
 void rename(const fs::path& base, const std::string& rel, const std::string& name);
+std::string shell(const fs::path& dir, const std::string& command);
 std::string search(const fs::path& dir, const std::string& query);
 std::vector<int> highlight(const std::u16string& code, bool hashComments, int cursor = -1);
 std::u16string smartEdit(const std::u16string& code, int cursor, bool python);

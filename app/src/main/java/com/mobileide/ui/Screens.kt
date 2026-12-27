@@ -7,6 +7,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -119,6 +124,12 @@ private fun EditorScreen(vm: IdeViewModel) {
         uri?.let(vm::exportProject)
     }
 
+    val zipper = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        uri?.let(vm::exportZip)
+    }
+    var terminal by remember { mutableStateOf(false) }
+    if (terminal) vm.project?.let { TerminalDialog(it) { terminal = false; vm.reload() } }
+
     BackHandler { if (drawer.isOpen) scope.launch { drawer.close() } else vm.close() }
 
     ModalNavigationDrawer(
@@ -131,6 +142,10 @@ private fun EditorScreen(vm: IdeViewModel) {
                     TextButton(onClick = { creating = true }) { Text("+ New file") }
                     TextButton(onClick = { searching = true }) { Text("Search") }
                     TextButton(onClick = { exporter.launch(null) }) { Text("Export") }
+                }
+                Row {
+                    TextButton(onClick = { vm.save(); terminal = true }) { Text("Terminal") }
+                    TextButton(onClick = { zipper.launch(vm.project?.name + ".zip") }) { Text("Save ZIP") }
                 }
                 Text("EXPLORER · " + vm.project?.name.orEmpty(), Modifier.padding(16.dp), style = MaterialTheme.typography.labelMedium)
                 val visible = vm.tree.filter { n -> collapsed.none { n.file.path.startsWith("$it/") } }
@@ -224,13 +239,24 @@ private fun CodeEditor(vm: IdeViewModel, ext: String, modifier: Modifier) {
     val divider = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
     val lines = remember(text) { text.count { it == '\n' } + 1 }
     val numbers = remember(lines) { (1..lines).joinToString("\n") }
-    val problem = remember(text) { if (code) Native.check(text.encodeToByteArray(), hash).decodeToString() else "" }
+    val brackets = remember(text) { if (code) Native.check(text.encodeToByteArray(), hash).decodeToString() else "" }
+    val context = LocalContext.current.applicationContext
+    var pyError by remember { mutableStateOf("") }
+    LaunchedEffect(text) {
+        if (ext == "py") {
+            delay(600)
+            pyError = withContext(Dispatchers.IO) { runCatching { Runner.checkPython(context, text) }.getOrDefault("") }
+        }
+    }
+    val problem = pyError.ifEmpty { brackets }
+    val badLine = Regex("Line (\\d+)").find(problem)?.groupValues?.get(1)?.toInt()
     val colors = remember(code, hash, value.selection.start) { highlighter(code, hash, value.selection.start) }
     val cursor = value.selection.start
     val before = text.take(cursor)
 
     Column(modifier) {
         Row(Modifier.weight(1f).verticalScroll(rememberScrollState()).drawBehind {
+            badLine?.let { drawRect(Color(0x40FF4444), Offset(0f, (it - 1) * lineHeight), Size(size.width, lineHeight)) }
             if (vm.dividers) for (i in 1..lines) drawLine(divider, Offset(0f, i * lineHeight), Offset(size.width, i * lineHeight))
         }) {
             Text(numbers, style = style.copy(color = MaterialTheme.colorScheme.outline, textAlign = TextAlign.End),
@@ -329,7 +355,7 @@ private fun ConfirmDelete(vm: IdeViewModel, target: java.io.File, done: () -> Un
     )
 }
 
-private val codeTypes = setOf("c", "h", "cpp", "hpp", "kt", "java", "js", "json", "css", "py")
+private val codeTypes = setOf("c", "h", "cpp", "hpp", "kt", "java", "js", "json", "css", "py", "lua")
 
 @Composable
 private fun ReferencePane(vm: IdeViewModel, file: java.io.File, modifier: Modifier) {

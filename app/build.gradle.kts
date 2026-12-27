@@ -11,9 +11,9 @@ android {
     defaultConfig {
         applicationId = "com.mobileide"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 5
-        versionName = "0.6"
+        targetSdk = 28 // required to run the local compiler
+        versionCode = 7
+        versionName = "0.8"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
     signingConfigs {
@@ -26,6 +26,7 @@ android {
         }
     }
     buildTypes { getByName("debug") { signingConfig = signingConfigs.getByName("app") } }
+    androidResources { noCompress += "tgz" }
     buildFeatures { compose = true }
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt") } }
     compileOptions {
@@ -36,6 +37,7 @@ android {
 }
 
 dependencies {
+    implementation("org.luaj:luaj-jse:3.0.1")
     implementation("androidx.documentfile:documentfile:1.0.1")
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.compose.material3:material3")
@@ -49,3 +51,10 @@ chaquopy {
         pyc { src = false }
     }
 }
+
+val toolchain by tasks.registering(Exec::class) {
+    workingDir = rootDir
+    commandLine("python3", "toolchain.py")
+    isIgnoreExitValue = true
+}
+tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(toolchain) }

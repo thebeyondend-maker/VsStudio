@@ -22,10 +22,14 @@ import java.io.File
 @Composable
 fun RunDialog(page: File, done: () -> Unit) {
     val logs = remember { mutableStateListOf<Pair<Boolean, String>>() }
+    var full by remember { mutableStateOf(false) }
     Dialog(onDismissRequest = done, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.systemBarsPadding()) {
-                TextButton(onClick = done) { Text("✕ Stop") }
+                Row {
+                    TextButton(onClick = done) { Text("✕ Stop") }
+                    TextButton(onClick = { full = !full }) { Text(if (full) "Show console" else "Full screen") }
+                }
                 AndroidView(
                     factory = { context ->
                         WebView(context).apply {
@@ -47,8 +51,8 @@ fun RunDialog(page: File, done: () -> Unit) {
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                     onRelease = { it.destroy() },
                 )
-                Text("CONSOLE", Modifier.padding(8.dp), style = MaterialTheme.typography.labelMedium)
-                LazyColumn(Modifier.height(180.dp).fillMaxWidth().padding(horizontal = 8.dp)) {
+                if (!full) Text("CONSOLE", Modifier.padding(8.dp), style = MaterialTheme.typography.labelMedium)
+                if (!full) LazyColumn(Modifier.height(180.dp).fillMaxWidth().padding(horizontal = 8.dp)) {
                     items(logs) { (failed, line) ->
                         Text(line, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
                             color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)

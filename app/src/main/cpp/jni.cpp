@@ -89,3 +89,6 @@ API(jstring, smartEdit)(JNIEnv* env, jobject, jstring code, jint cursor, jboolea
 API(void, rename)(JNIEnv* env, jobject, jbyteArray base, jbyteArray rel, jbyteArray name) {
     guard(env, [&] { engine::rename(str(env, base), str(env, rel), str(env, name)); });
 }
+API(jbyteArray, shell)(JNIEnv* env, jobject, jbyteArray dir, jbyteArray command) {
+    return guard(env, [&] { return bytes(env, engine::shell(str(env, dir), str(env, command))); });
+}

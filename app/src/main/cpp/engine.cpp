@@ -15,7 +15,7 @@ using Files = std::vector<std::pair<const char*, const char*>>;
 const std::vector<Files> kTemplates = {
     {},
     {{"index.html", "<!doctype html>\n<meta charset=\"utf-8\">\n<link rel=\"stylesheet\" href=\"style.css\">\n<h1>Hello!</h1>\n<script src=\"app.js\"></script>\n"},
-     {"style.css", "body { font-family: sans-serif; }\n"},
+     {"style.css", "body { font: 16px system-ui; margin: 2rem; background: #111827; color: #e5e7eb; }\nh1 { color: #60a5fa; }\n"},
      {"app.js", "console.log('Started');\n"}},
     {{"src/Main.kt", "fun main() {\n    println(\"Hello!\")\n}\n"}},
     {{"main.py", "print('Hello!')\n"}},

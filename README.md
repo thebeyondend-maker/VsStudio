@@ -11,12 +11,15 @@ VsStudio/
 │           ├── java/com/mobileide/
 │           │   ├── MainActivity.kt
 │           │   ├── IdeViewModel.kt
-│           │   ├── core/Engine.kt
-│           │   ├── core/Runner.kt
+│           │   ├── core/
+│           │   │   ├── Engine.kt
+│           │   │   ├── Runner.kt
+│           │   │   └── Toolchain.kt
 │           │   └── ui/
 │           │       ├── Screens.kt
 │           │       ├── RunScreen.kt
 │           │       ├── Console.kt
+│           │       ├── Terminal.kt
 │           │       └── Theme.kt
 │           └── cpp/
 │               ├── CMakeLists.txt
@@ -25,6 +28,7 @@ VsStudio/
 │               ├── jni.cpp
 │               ├── tools.cpp
 │               ├── edit.cpp
+│               ├── shell.cpp
 │               ├── check.c
 │               └── check.h
 ├── gradle/wrapper/

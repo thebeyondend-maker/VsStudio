@@ -48,7 +48,7 @@ std::vector<int> highlight(const std::u16string& s, bool hash, int cursor) {
             "auto bool break case catch char class const constexpr continue def default delete do double elif else "
             "enum except export extern false False float for from fun function if import in include int let long "
             "namespace new None null nullptr object package private public return short signed sizeof static struct "
-            "switch template this throw true True try typedef typename unsigned using val var virtual void when while");
+            "switch template this throw true True try typedef typename unsigned using val var virtual void when while local then end elseif nil and or not lambda yield async await");
         std::set<std::u16string> set;
         for (std::string w; in >> w;) set.emplace(w.begin(), w.end());
         return set;

@@ -13,6 +13,7 @@ internal object Native {
     external fun tree(dir: ByteArray, recursive: Boolean): ByteArray
     external fun remove(base: ByteArray, path: ByteArray)
     external fun rename(base: ByteArray, path: ByteArray, name: ByteArray)
+    external fun shell(dir: ByteArray, command: ByteArray): ByteArray
     external fun search(dir: ByteArray, query: ByteArray): ByteArray
     external fun check(code: ByteArray, hashComments: Boolean): ByteArray
     external fun highlight(code: String, hashComments: Boolean, cursor: Int): IntArray
