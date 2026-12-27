@@ -1,4 +1,5 @@
 #include <jni.h>
+#include "check.h"
 #include "engine.hpp"
 
 // Міст Kotlin <-> C++. Рядки йдуть байтами UTF-8, щоб не псувались емодзі.
@@ -14,6 +15,13 @@ jbyteArray bytes(JNIEnv* env, const std::string& s) {
     jbyteArray a = env->NewByteArray(n);
     if (a) env->SetByteArrayRegion(a, 0, n, reinterpret_cast<const jbyte*>(s.data()));
     return a;
+}
+
+std::u16string u16(JNIEnv* env, jstring s) {
+    const jchar* p = env->GetStringChars(s, nullptr);
+    std::u16string out(reinterpret_cast<const char16_t*>(p), env->GetStringLength(s));
+    env->ReleaseStringChars(s, p);
+    return out;
 }
 
 void raise(JNIEnv* env, const std::string& message) {
@@ -50,4 +58,34 @@ API(jbyteArray, read)(JNIEnv* env, jobject, jbyteArray file) {
 }
 API(void, write)(JNIEnv* env, jobject, jbyteArray file, jbyteArray data) {
     guard(env, [&] { engine::write(str(env, file), str(env, data)); });
+}
+
+API(void, remove)(JNIEnv* env, jobject, jbyteArray base, jbyteArray rel) {
+    guard(env, [&] { engine::remove(str(env, base), str(env, rel)); });
+}
+API(jbyteArray, search)(JNIEnv* env, jobject, jbyteArray dir, jbyteArray query) {
+    return guard(env, [&] { return bytes(env, engine::search(str(env, dir), str(env, query))); });
+}
+API(jbyteArray, check)(JNIEnv* env, jobject, jbyteArray code, jboolean hash) {
+    const auto s = str(env, code);
+    char msg[64] = "";
+    check_brackets(s.data(), s.size(), hash, msg, sizeof msg);
+    return bytes(env, msg);
+}
+API(jintArray, highlight)(JNIEnv* env, jobject, jstring code, jboolean hash, jint cursor) {
+    return guard(env, [&] {
+        const auto v = engine::highlight(u16(env, code), hash, cursor);
+        jintArray a = env->NewIntArray(static_cast<jsize>(v.size()));
+        if (a) env->SetIntArrayRegion(a, 0, static_cast<jsize>(v.size()), v.data());
+        return a;
+    });
+}
+API(jstring, smartEdit)(JNIEnv* env, jobject, jstring code, jint cursor, jboolean py) {
+    return guard(env, [&] {
+        const auto r = engine::smartEdit(u16(env, code), cursor, py);
+        return env->NewString(reinterpret_cast<const jchar*>(r.data()), static_cast<jsize>(r.size()));
+    });
+}
+API(void, rename)(JNIEnv* env, jobject, jbyteArray base, jbyteArray rel, jbyteArray name) {
+    guard(env, [&] { engine::rename(str(env, base), str(env, rel), str(env, name)); });
 }

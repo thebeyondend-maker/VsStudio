@@ -12,12 +12,21 @@ VsStudio/
 │           │   ├── MainActivity.kt
 │           │   ├── IdeViewModel.kt
 │           │   ├── core/Engine.kt
-│           │   └── ui/Screens.kt
+│           │   ├── core/Runner.kt
+│           │   └── ui/
+│           │       ├── Screens.kt
+│           │       ├── RunScreen.kt
+│           │       ├── Console.kt
+│           │       └── Theme.kt
 │           └── cpp/
 │               ├── CMakeLists.txt
 │               ├── engine.hpp
 │               ├── engine.cpp
-│               └── jni.cpp
+│               ├── jni.cpp
+│               ├── tools.cpp
+│               ├── edit.cpp
+│               ├── check.c
+│               └── check.h
 ├── gradle/wrapper/
 ├── .github/workflows/build.yml
 ├── build.gradle.kts

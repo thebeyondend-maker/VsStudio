@@ -1,7 +1,6 @@
 #include "engine.hpp"
 #include <algorithm>
 #include <cctype>
-#include <cstdint>
 #include <fstream>
 #include <iterator>
 #include <stdexcept>
@@ -12,20 +11,26 @@ namespace {
 constexpr std::uintmax_t kMaxSize = 1'000'000;
 using Files = std::vector<std::pair<const char*, const char*>>;
 
+// Порядок як в enum Template (Kotlin)
 const std::vector<Files> kTemplates = {
     {},
-    {{"index.html", "<!doctype html>\n<meta charset=\"utf-8\">\n<link rel=\"stylesheet\" href=\"style.css\">\n<h1>Привіт!</h1>\n<script src=\"app.js\"></script>\n"},
+    {{"index.html", "<!doctype html>\n<meta charset=\"utf-8\">\n<link rel=\"stylesheet\" href=\"style.css\">\n<h1>Hello!</h1>\n<script src=\"app.js\"></script>\n"},
      {"style.css", "body { font-family: sans-serif; }\n"},
-     {"app.js", "console.log('Старт');\n"}},
-    {{"src/Main.kt", "fun main() {\n    println(\"Привіт!\")\n}\n"}},
-    {{"main.py", "print('Привіт!')\n"}},
+     {"app.js", "console.log('Started');\n"}},
+    {{"src/Main.kt", "fun main() {\n    println(\"Hello!\")\n}\n"}},
+    {{"main.py", "print('Hello!')\n"}},
+    {{"main.c", "#include <stdio.h>\n\nint main(void) {\n    puts(\"Hello!\");\n    return 0;\n}\n"},
+     {"Makefile", "main: main.c\n\tcc -Wall -o main main.c\n"}},
+    {{"src/main.cpp", "#include <iostream>\n\nint main() {\n    std::cout << \"Hello!\\n\";\n}\n"},
+     {"CMakeLists.txt", "cmake_minimum_required(VERSION 3.20)\nproject(app CXX)\nset(CMAKE_CXX_STANDARD 17)\nadd_executable(app src/main.cpp)\n"}},
 };
 
+// Не дає вийти за межі теки
 fs::path inside(const fs::path& root, const std::string& rel) {
     const auto base = fs::weakly_canonical(root);
     auto path = fs::weakly_canonical(base / rel);
     const auto r = path.lexically_relative(base);
-    if (r.empty() || r == "." || *r.begin() == "..") throw std::runtime_error("Некоректна назва");
+    if (r.empty() || r == "." || *r.begin() == "..") throw std::runtime_error("Invalid name");
     return path;
 }
 
@@ -51,19 +56,32 @@ void walk(const fs::path& dir, const fs::path& base, int depth, bool recursive, 
 void createFile(const fs::path& project, const std::string& rel) {
     const auto path = inside(project, rel);
     fs::create_directories(path.parent_path());
-    if (fs::exists(path)) throw std::runtime_error("Файл уже існує");
-    if (!std::ofstream(path)) throw std::runtime_error("Не вдалося створити файл");
+    if (fs::exists(path)) throw std::runtime_error("File already exists");
+    if (!std::ofstream(path)) throw std::runtime_error("Cannot create file");
 }
 
 void createProject(const fs::path& root, const std::string& name, int templ) {
-    if (name.find('/') != std::string::npos) throw std::runtime_error("Назва не може містити /");
+    if (name.find('/') != std::string::npos) throw std::runtime_error("Name cannot contain /");
     const auto& files = kTemplates.at(templ);
     const auto dir = inside(root, name);
-    if (!fs::create_directory(dir)) throw std::runtime_error("Проєкт уже існує");
+    if (!fs::create_directory(dir)) throw std::runtime_error("Project already exists");
     for (const auto& [rel, text] : files) {
         createFile(dir, rel);
         write(dir / rel, text);
     }
+}
+
+void remove(const fs::path& base, const std::string& rel) {
+    fs::remove_all(inside(base, rel));
+}
+
+void rename(const fs::path& base, const std::string& rel, const std::string& name) {
+    if (name.find('/') != std::string::npos) throw std::runtime_error("Name cannot contain /");
+    const auto from = inside(base, rel);
+    const auto parent = from.parent_path().lexically_relative(fs::weakly_canonical(base));
+    const auto to = inside(base, (parent / name).string());
+    if (fs::exists(to)) throw std::runtime_error("Name already exists");
+    fs::rename(from, to);
 }
 
 std::string tree(const fs::path& dir, bool recursive) {
@@ -73,11 +91,11 @@ std::string tree(const fs::path& dir, bool recursive) {
 }
 
 std::string read(const fs::path& file) {
-    if (fs::file_size(file) > kMaxSize) throw std::runtime_error("Файл завеликий (понад 1 МБ)");
+    if (fs::file_size(file) > kMaxSize) throw std::runtime_error("File is too large (over 1 MB)");
     std::ifstream in(file, std::ios::binary);
-    if (!in) throw std::runtime_error("Не вдалося відкрити файл");
+    if (!in) throw std::runtime_error("Cannot open file");
     std::string data{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-    if (data.find('\0') != std::string::npos) throw std::runtime_error("Це бінарний файл");
+    if (data.find('\0') != std::string::npos) throw std::runtime_error("This is a binary file");
     return data;
 }
 
@@ -90,7 +108,7 @@ void write(const fs::path& file, const std::string& data) {
     out.close();
     if (!out) {
         fs::remove(tmp);
-        throw std::runtime_error("Не вдалося зберегти файл");
+        throw std::runtime_error("Cannot save file");
     }
     fs::rename(tmp, file);
 }

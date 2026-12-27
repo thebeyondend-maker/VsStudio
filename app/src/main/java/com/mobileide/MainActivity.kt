@@ -2,11 +2,13 @@ package com.mobileide
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.LaunchedEffect
+import com.mobileide.ui.AppTheme
 import com.mobileide.ui.IdeApp
 
 class MainActivity : ComponentActivity() {
@@ -14,12 +16,18 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        setContent { MaterialTheme(colorScheme = darkColorScheme()) { IdeApp(vm) } }
+        setContent {
+            val dark = vm.theme != AppTheme.LIGHT
+            LaunchedEffect(dark) {
+                val style = SystemBarStyle.auto(0, 0) { dark }
+                enableEdgeToEdge(style, style)
+            }
+            MaterialTheme(colorScheme = vm.theme.colors) { IdeApp(vm) }
+        }
     }
 
     override fun onStop() {
-        vm.save() // автозбереження
+        vm.save()
         super.onStop()
     }
 }
